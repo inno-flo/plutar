@@ -468,9 +468,11 @@ struct MacFeedList: View {
                 .labelStyle(.titleAndIcon)
         }
         Button(item.isRead ? "Marquer non lu" : "Marquer lu") { toggleRead(item) }
-        Button("Copier l'URL") {
+        Button {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(item.urlString, forType: .string)
+        } label: {
+            Label("Copier l'URL", systemImage: "document.on.document")
         }
         // Ellipsis: this doesn't delete outright — it opens the
         // confirmationDialog below (itemPendingDelete), same convention as

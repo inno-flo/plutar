@@ -2,12 +2,12 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// Selection value for the floating bottom `TabView`. Mirrors `FeedMode`
-/// plus a fourth "Affichage" case that isn't a real destination — selecting
-/// it just presents the settings sheet and bounces the selection back (see
-/// the `onChange(of: selectedTab)` handler in `RootView.body`).
+/// Selection value for the floating bottom `TabView`. Mirrors `FeedMode`,
+/// plus the Mosaïque destination and an "Affichage" case that isn't a real
+/// destination — selecting the latter just presents the settings sheet and
+/// bounces the selection back (see `onChange(of: selectedTab)` below).
 private enum RootTab: Hashable {
-    case feed(FeedMode), settings
+    case feed(FeedMode), gallery, settings
 }
 
 private struct DeletedSnapshot {
@@ -236,6 +236,13 @@ struct RootView: View {
     /// Headphones / sunglasses filter, one per mode so switching tabs
     /// doesn't carry it over. Not persisted.
     @State private var mediaFilters: [FeedMode: MediaFilter] = [:]
+    @State private var galleryMediaFilterOn = false
+    private var galleryMediaFilterAvailable: Bool {
+        allItems.contains(where: { $0.isMedia })
+    }
+    private var galleryCount: Int {
+        galleryMediaFilterOn ? allItems.filter(\.isMedia).count : allItems.count
+    }
     private var mediaFilterAvailable: Bool {
         mode != .source && MediaFilter.isAvailable(in: allItems, mode: mode)
     }
@@ -337,6 +344,9 @@ struct RootView: View {
                     feedScreen
                 }
             }
+            Tab("Mosaïque", systemImage: "square.grid.3x3.fill", value: RootTab.gallery) {
+                galleryScreen
+            }
             // Not a real destination — see `RootTab.settings` and the
             // `onChange(of: selectedTab)` handler below.
             Tab("Réglages", systemImage: "gear", value: RootTab.settings) {
@@ -380,6 +390,8 @@ struct RootView: View {
                 }
             case .feed(let newMode):
                 mode = newMode
+            case .gallery:
+                break
             }
         }
         .onChange(of: mode) { _, newMode in
@@ -497,7 +509,7 @@ struct RootView: View {
         animatedBackground
             .ignoresSafeArea()
             .safeAreaInset(edge: .top, spacing: 0) {
-                floatingCounterBadge
+                floatingCounterBadge()
             }
     }
 
@@ -621,9 +633,25 @@ struct RootView: View {
             // read button right at the top, and the two were colliding when
             // the counter merely floated on top.
             .safeAreaInset(edge: .top, spacing: 0) {
-                floatingCounterBadge
+                floatingCounterBadge()
             }
         }
+    }
+
+    /// A visual overview of every saved link, independent of its read/pinned
+    /// state. The tab is intentionally kept outside `FeedMode`: it is a
+    /// presentation of the same links, not another feed filter.
+    private var galleryScreen: some View {
+        GalleryView(
+            items: allItems,
+            theme: theme,
+            appFont: appFont,
+            background: effectiveBackground(for: theme),
+            onOpen: open,
+            onTogglePin: togglePin,
+            mediaFilterOn: $galleryMediaFilterOn,
+            topBar: AnyView(floatingCounterBadge(isGallery: true))
+        )
     }
 
     /// One link: its card (turning with the others on a shake), tap to
@@ -644,8 +672,10 @@ struct RootView: View {
                     Label(item.isPinned ? "Détacher le lien" : "Épingler le lien",
                           systemImage: item.isPinned ? "pin.slash" : "pin")
                 }
-                Button("Copier l'URL") {
+                Button {
                     UIPasteboard.general.string = item.urlString
+                } label: {
+                    Label("Copier l'URL", systemImage: "document.on.document")
                 }
             }
             .swipeActions(edge: .trailing) {
@@ -714,8 +744,9 @@ struct RootView: View {
     /// sideways, because a rotation or `.scaleEffect` transforms a view
     /// around *its own* center, and this row's center sits out in the
     /// middle of the `Spacer()`, nowhere near where the badge actually is.
-    private var floatingCounterBadge: some View {
-        HStack(spacing: 14) {
+    private func floatingCounterBadge(isGallery: Bool = false) -> some View {
+        let showsRankingTitle = !isGallery && rankingShown
+        return HStack(spacing: 14) {
             // Lus' ranking: its title takes the counter's place in the top
             // bar, fading in while the counter fades out.
             Text("Les 15 sources les plus partagées")
@@ -724,48 +755,48 @@ struct RootView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.leading, 14)
-                .opacity(rankingShown ? 1 : 0)
-                .accessibilityHidden(!rankingShown)
+                .opacity(showsRankingTitle ? 1 : 0)
+                .accessibilityHidden(!showsRankingTitle)
             Spacer()
-            mediaFilterButtons
-                .opacity(rankingShown ? 0 : 1)
-                .allowsHitTesting(!rankingShown)
-            // A fixed 44×44 slot — the same box `floatingButton` uses —
-            // positioned by the same Spacer + trailing-padding pattern as
-            // every other floating button below, so its center always lands
-            // on their shared horizontal center. The actual badge is
-            // centered on top of it via `.overlay`, which lets it grow
-            // symmetrically outward from that fixed center as its digit
-            // count changes, rather than shifting the center left as its
-            // one free (left) edge moves.
-            Color.clear
-                .frame(width: 44, height: 44)
-                .overlay {
-                    FlipCard(angle: themeFlipAngle, axis: (x: 1, y: 0, z: 0)) { showsNewFace in
-                        counterBadgeContent(theme: flippedTheme(showsNewFace: showsNewFace))
-                    }
-                }
-                // Lus' ranking has no link count: fade out instead of
-                // removing, so the reserved safe-area inset (and the list
-                // under it) stays put.
-                .opacity(rankingShown ? 0 : 1)
-                .allowsHitTesting(!rankingShown)
+            mediaFilterButtons(isGallery: isGallery)
+                .opacity(showsRankingTitle ? 0 : 1)
+                .allowsHitTesting(!showsRankingTitle)
+            // The badge keeps its intrinsic width instead of living inside
+            // a fixed 44×44 slot, so four-digit counts widen the capsule
+            // without truncating or overlapping the filter button.
+            FlipCard(angle: themeFlipAngle, axis: (x: 1, y: 0, z: 0)) { showsNewFace in
+                counterBadgeContent(
+                    theme: flippedTheme(showsNewFace: showsNewFace),
+                    count: isGallery ? galleryCount : nil
+                )
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            // Lus' ranking has no link count: fade out instead of
+            // removing, so the reserved safe-area inset (and the list
+            // under it) stays put.
+            .opacity(showsRankingTitle ? 0 : 1)
+            .allowsHitTesting(!showsRankingTitle)
         }
         .padding(.top, 14)
         .padding(.trailing, 18)
         .padding(.bottom, 10)
-        .animation(.easeInOut(duration: 0.25), value: rankingShown)
+        .animation(.easeInOut(duration: 0.25), value: showsRankingTitle)
     }
 
     /// Waveform button left of the counter (audio/video links only); hidden
     /// when it would show nothing. Liquid Glass circle, like the other `floatingButton`s.
     @ViewBuilder
-    private var mediaFilterButtons: some View {
-        if mediaFilterAvailable {
-            let isOn = mediaFilter != nil
+    private func mediaFilterButtons(isGallery: Bool = false) -> some View {
+        let available = isGallery ? galleryMediaFilterAvailable : mediaFilterAvailable
+        if available {
+            let isOn = isGallery ? galleryMediaFilterOn : mediaFilter != nil
             floatingButton(icon: "waveform", activeBackground: isOn ? theme.counterBackground : nil) {
                 withAnimation(.easeInOut(duration: 0.25)) {
-                    mediaFilters[mode] = isOn ? nil : .audioVideo
+                    if isGallery {
+                        galleryMediaFilterOn.toggle()
+                    } else {
+                        mediaFilters[mode] = isOn ? nil : .audioVideo
+                    }
                 }
             }
         }
@@ -774,8 +805,8 @@ struct RootView: View {
     /// Takes `theme` explicitly (rather than reading the property directly)
     /// so the shake flip can render this badge's pre- and post-shake faces
     /// side by side while it turns — see `floatingCounterBadge`.
-    private func counterBadgeContent(theme: AppTheme) -> some View {
-        Text("\(currentCount)")
+    private func counterBadgeContent(theme: AppTheme, count: Int? = nil) -> some View {
+        Text("\(count ?? currentCount)")
             .font(appFont.font(size: 20, weight: .bold))
             // minWidth used to be 40 — wide enough on its own to swallow the
             // width difference between 1 and 2 digits (both simply clamped
@@ -784,12 +815,9 @@ struct RootView: View {
             // dictates its own size and 2/3-digit counts visibly grow past
             // it instead.
             .frame(minWidth: 28, minHeight: 44)
-            // `floatingCounterBadge` hosts this inside an `.overlay` on a
-            // fixed 44×44 box, which proposes that same 44pt width back to
-            // this `Text` — without `fixedSize()`, a 3-digit count (needing
-            // more than 44pt with its padding/capsule) got squeezed into
-            // that proposal and truncated to an ellipsis instead of
-            // growing past it as the comment above assumes.
+            // `fixedSize()` keeps the text's intrinsic width, so a 4-digit
+            // count is allowed to grow beyond the 44pt minimum instead of
+            // being squeezed into a narrower proposal and truncated.
             .fixedSize()
             .padding(.horizontal, 8)
             // Copenhague: the counter badge alone swaps to an ochre yellow
@@ -1326,6 +1354,209 @@ struct RootView: View {
             // shake's animation always has the same 0→180 span to work with.
             themeFlipAngle = 0
         }
+    }
+}
+
+/// A compact visual overview of all saved links.
+private struct GalleryView: View {
+    let items: [LinkItem]
+    let theme: AppTheme
+    let appFont: AppFont
+    let background: Color
+    let onOpen: (LinkItem) -> Void
+    let onTogglePin: (LinkItem) -> Void
+    @Binding var mediaFilterOn: Bool
+    let topBar: AnyView
+
+    private var unreadItems: [LinkItem] {
+        items.filter {
+            !$0.isRead && isVisible($0)
+        }
+    }
+
+    private var readItems: [LinkItem] {
+        items.filter {
+            $0.isRead && isVisible($0)
+        }
+    }
+
+    private var hasVisibleItems: Bool { !unreadItems.isEmpty || !readItems.isEmpty }
+
+    private func isDaringFireball(_ item: LinkItem) -> Bool {
+        let host = item.host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host == "daringfireball.net" || host.hasSuffix(".daringfireball.net")
+    }
+
+    private func hasThumbnail(_ item: LinkItem) -> Bool {
+        guard let fileName = item.thumbnailFileName,
+              let directory = SharedStore.thumbnailsDirectoryURL
+        else { return false }
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent(fileName).path)
+    }
+
+    private func isVisible(_ item: LinkItem) -> Bool {
+        hasThumbnail(item)
+            && !isDaringFireball(item)
+            && (!mediaFilterOn || item.isMedia)
+    }
+
+    private func gridColumns(count: Int, spacing: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: spacing), count: count)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if !hasVisibleItems {
+                    QuietEmptyStateView(
+                        theme: theme,
+                        appFont: appFont,
+                        icon: "square.grid.3x3.fill",
+                        title: "Mosaïque vide",
+                        text: "Les liens partagés apparaîtront ici."
+                    )
+                    .frame(maxWidth: .infinity)
+                    .containerRelativeFrame(.vertical)
+                } else {
+                    VStack(spacing: 12) {
+                        if !unreadItems.isEmpty {
+                            LazyVGrid(columns: gridColumns(count: 2, spacing: 8), spacing: 8) {
+                                ForEach(unreadItems) { item in
+                                    galleryCard(item, aspectRatio: 3.0 / 2.0)
+                                }
+                            }
+                        }
+
+                        if !readItems.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Article lus")
+                                    .font(appFont.font(size: 18, weight: .bold))
+                                    .foregroundStyle(theme.title)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                                LazyVGrid(columns: gridColumns(count: 4, spacing: 4), spacing: 4) {
+                                    ForEach(readItems) { item in
+                                        galleryCard(item, aspectRatio: 1)
+                                    }
+                                }
+                            }
+                            .padding(.top, 20)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 16)
+                }
+            }
+            .background(background.ignoresSafeArea())
+            .scrollIndicators(.hidden)
+            .navigationTitle("")
+            .navigationBarHidden(true)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                topBar
+            }
+        }
+    }
+
+    private func galleryCard(_ item: LinkItem, aspectRatio: CGFloat) -> some View {
+        Button {
+            onOpen(item)
+        } label: {
+            ZStack {
+                // Establishes the cell's exact geometry from the grid
+                // column. The thumbnail is then constrained to this box,
+                // so its intrinsic image size cannot widen or overlap it.
+                Color.clear
+                GeometryReader { cell in
+                    thumbnail(for: item)
+                        .frame(width: cell.size.width, height: cell.size.height)
+                        .clipped()
+                }
+            }
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button {
+                onTogglePin(item)
+            } label: {
+                Label(item.isPinned ? "Détacher le lien" : "Épingler le lien",
+                      systemImage: item.isPinned ? "pin.slash" : "pin")
+            }
+            Button {
+                UIPasteboard.general.string = item.urlString
+            } label: {
+                Label("Copier l’URL", systemImage: "document.on.document")
+            }
+        } preview: {
+            galleryPreview(item)
+        }
+    }
+
+    /// Native iOS context-menu preview shown by a long press/Force Touch.
+    private func galleryPreview(_ item: LinkItem) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            previewThumbnail(for: item)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            Text(item.title)
+                .font(appFont.font(size: 19, weight: .bold))
+                .foregroundStyle(item.isRead ? theme.ink(0.52) : theme.title)
+                .lineLimit(4)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(item.displaySourceName)
+                .font(appFont.font(size: 14))
+                .foregroundStyle(theme.ink(0.52))
+                .lineLimit(1)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(item.isRead ? (theme.readCardOverride ?? theme.card) : theme.card)
+    }
+
+    @ViewBuilder
+    private func previewThumbnail(for item: LinkItem) -> some View {
+        if let fileName = item.thumbnailFileName,
+           let image = Self.cachedThumbnail(fileName) {
+            Image(uiImage: image)
+                .resizable()
+                .aspectRatio(image.size.width / image.size.height, contentMode: .fit)
+        } else {
+            thumbnail(for: item)
+        }
+    }
+
+    @ViewBuilder
+    private func thumbnail(for item: LinkItem) -> some View {
+        let _ = ThumbnailEvents.shared.revision
+        if let fileName = item.thumbnailFileName,
+           let image = Self.cachedThumbnail(fileName) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            Image(systemName: "photo")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(theme.ink(0.35))
+        }
+    }
+
+    private static func cachedThumbnail(_ fileName: String) -> UIImage? {
+        let key = fileName as NSString
+        if let cached = SharedStore.thumbnailImageCache.object(forKey: key) {
+            return cached
+        }
+        guard let directory = SharedStore.thumbnailsDirectoryURL,
+              let image = UIImage(contentsOfFile: directory.appendingPathComponent(fileName).path)
+        else { return nil }
+        SharedStore.thumbnailImageCache.setObject(image, forKey: key)
+        return image
     }
 }
 
