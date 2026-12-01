@@ -1461,7 +1461,7 @@ private struct GalleryView: View {
         Button {
             onOpen(item)
         } label: {
-            ZStack {
+            ZStack(alignment: .topLeading) {
                 // Establishes the cell's exact geometry from the grid
                 // column. The thumbnail is then constrained to this box,
                 // so its intrinsic image size cannot widen or overlap it.
@@ -1471,6 +1471,7 @@ private struct GalleryView: View {
                         .frame(width: cell.size.width, height: cell.size.height)
                         .clipped()
                 }
+                firefoxBadge(for: item)
             }
             .aspectRatio(aspectRatio, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -1501,6 +1502,9 @@ private struct GalleryView: View {
             previewThumbnail(for: item)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(alignment: .topLeading) {
+                    firefoxBadge(for: item)
+                }
 
             Text(item.title)
                 .font(appFont.font(size: 19, weight: .bold))
@@ -1529,6 +1533,19 @@ private struct GalleryView: View {
                 .aspectRatio(image.size.width / image.size.height, contentMode: .fit)
         } else {
             thumbnail(for: item)
+        }
+    }
+
+    @ViewBuilder
+    private func firefoxBadge(for item: LinkItem) -> some View {
+        if item.host.lowercased().contains("theverge.com") {
+            Image("FirefoxIcon")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 24)
+                .padding(5)
+                .background(.thinMaterial, in: Circle())
+                .padding(7)
         }
     }
 

@@ -17,7 +17,9 @@ Un mockup a été réalisé avec **Claude Design** (canvas multi-artboard, parta
 Éléments repris du mockup, tels qu'ils ont évolué depuis :
 
 - Badge compteur flottant (nombre de liens de la vue courante)
-- 3 vues : **À lire** (ex-« Date », chronologique, par défaut), **Sources** (groupé par domaine), **Lus**
+- 4 vues iOS : **À lire** (ex-« Date », chronologique, par défaut), **Sources** (groupé par domaine), **Lus** et **Mosaïque**
+- **Mosaïque** : vue visuelle des liens qui disposent d'une vignette locale ; les liens de Daring Fireball sont exclus. Les liens **À lire** sont présentés en grille de 2 colonnes au ratio 3:2, les liens **Lus** en grille de 4 colonnes ; un titre « Article lus » sépare les deux sections. Les vignettes ont des coins arrondis, remplissent leur cellule sans débordement et ne reçoivent pas de voile d'opacité.
+- La barre supérieure de Mosaïque reprend le compteur total et le filtre audio des autres vues. Une pression longue ouvre le prévisualiseur natif iOS avec la vignette adaptée à son ratio, le titre (jusqu'à 4 lignes) et la source en gris, puis le menu contextuel propose Épingler/Détacher et Copier l'URL (`document.on.document`).
 - 3 présentations : **Simple** (ex-« Rail horaire »), **Détaillée** (ex-« Fiche »), **Éditoriale**
 - Regroupement par jour avec pilule (Aujourd'hui / Hier / « 1er avril » / année si différente) + nombre de liens
 - Swipe pour supprimer + « Annuler » (1,5 s, suppressions groupées)
@@ -45,7 +47,7 @@ Plutar/
                                              PlatformImage, PlutarLog, BackupService (sauvegardes
                                              CloudKit), SyncMonitor (importation CloudKit terminée ?)
   ViewModels/FeedGrouping.swift            — regroupement par jour/source, libellés de dates
-  Views/RootView.swift                     — écran iOS (onglets, liste groupée, undo, secousse)
+  Views/RootView.swift                     — écran iOS (onglets, listes groupées, Mosaïque, undo, secousse)
   Views/Rows/LinkRowView.swift             — rendu d'un lien (Simple / Détaillée / Éditoriale), partagé iOS/macOS
   Views/SettingsSheet.swift, SettingsSections.swift, BackupSection.swift, EmptyStateView.swift, FlipCard.swift,
         ShakeGesture.swift, ShareView.swift
@@ -435,7 +437,7 @@ Trois demandes suite à un usage réel :
 
 Résumé des étapes suivantes (le détail est dans l'historique Git) :
 
-- **Port macOS** (`PlutarMac`) : `NavigationSplitView` avec barre latérale (À lire, Lus, une ligne par source, « Classement »), menu contextuel au lieu des swipes, boutons de barre d'outils, Édition > Annuler pour « Marquer lu », vraie scène `Settings` (⌘,), extension de partage macOS.
+- **Port macOS** (`PlutarMac`) : `NavigationSplitView` avec barre latérale (À lire, Lus, une ligne par source, « Classement »), menu contextuel au lieu des swipes, boutons de barre d'outils, Édition > Annuler pour « Marquer lu », vraie scène `Settings` (⌘,), extension de partage macOS. Les commandes « Copier l'URL » utilisent l'icône `document.on.document` dans les menus iOS et macOS.
 - **Synchronisation CloudKit** de la base partagée ; push silencieux pour tirer les changements distants au premier plan ; re-téléchargement local des vignettes (les JPEG ne sont jamais synchronisés) ; `rollback()` du contexte sur changement distant pour afficher les liens arrivés déjà enrichis.
 - **Extensions de partage** : enregistrement immédiat + HUD de confirmation de 0,7 s ; conteneur conservé pour la durée du processus et attente de l'export CloudKit (sinon rien ne partait avant la prochaine ouverture de l'app).
 - **Nom réel du site** (`og:site_name`…) affiché à la place du domaine brut ; quelques noms codés en dur pour les sites qui bloquent la lecture (nytimes.com).
