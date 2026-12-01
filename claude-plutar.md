@@ -17,9 +17,9 @@ Un mockup a été réalisé avec **Claude Design** (canvas multi-artboard, parta
 Éléments repris du mockup, tels qu'ils ont évolué depuis :
 
 - Badge compteur flottant (nombre de liens de la vue courante)
-- 4 vues iOS : **À lire** (ex-« Date », chronologique, par défaut), **Sources** (groupé par domaine), **Lus** et **Mosaïque**
+- 4 vues iOS : **À lire** (ex-« Date », chronologique, par défaut), **Sources** (groupé par domaine), **Lus** et **Mosaïque** ; la vue **Mosaïque** est aussi disponible dans la sidebar macOS.
 - **Mosaïque** : vue visuelle des liens qui disposent d'une vignette locale ; les liens de Daring Fireball sont exclus. Les liens **À lire** sont présentés en grille de 2 colonnes au ratio 3:2, les liens **Lus** en grille de 4 colonnes ; un titre « Article lus » sépare les deux sections. Les vignettes ont des coins arrondis, remplissent leur cellule sans débordement et ne reçoivent pas de voile d'opacité.
-- La barre supérieure de Mosaïque reprend le compteur total et le filtre audio des autres vues. Une pression longue ouvre le prévisualiseur natif iOS avec la vignette adaptée à son ratio, le titre (jusqu'à 4 lignes) et la source en gris, puis le menu contextuel propose Épingler/Détacher et Copier l'URL (`document.on.document`).
+- La barre supérieure iOS de Mosaïque reprend le compteur total et le filtre audio des autres vues. Sur macOS, le compteur est affiché en face de Mosaïque dans la sidebar (sans compteur dans la barre d'outils) et le filtre audio reste dans la barre d'outils. Une pression longue ouvre le prévisualiseur natif iOS avec la vignette adaptée à son ratio, le titre (jusqu'à 4 lignes) et la source en gris, puis le menu contextuel propose Épingler/Détacher et Copier l'URL (`document.on.document`).
 - 3 présentations : **Simple** (ex-« Rail horaire »), **Détaillée** (ex-« Fiche »), **Éditoriale**
 - Regroupement par jour avec pilule (Aujourd'hui / Hier / « 1er avril » / année si différente) + nombre de liens
 - Swipe pour supprimer + « Annuler » (1,5 s, suppressions groupées)
@@ -51,7 +51,7 @@ Plutar/
   Views/Rows/LinkRowView.swift             — rendu d'un lien (Simple / Détaillée / Éditoriale), partagé iOS/macOS
   Views/SettingsSheet.swift, SettingsSections.swift, BackupSection.swift, EmptyStateView.swift, FlipCard.swift,
         ShakeGesture.swift, ShareView.swift
-  Views/macOS/                             — MacRootView, MacSidebarView, MacFeedList, MacSourceRankingView,
+  Views/macOS/                             — MacRootView, MacSidebarView, MacFeedList, MacGalleryView, MacSourceRankingView,
                                              MacSettingsView, SystemAppearanceObserver
 PlutarMac/                                 — point d'entrée macOS, AppDelegate
 PlutarShare/, PlutarShareMac/              — ShareViewController de chaque extension (+ SharePreprocessor.js côté iOS)

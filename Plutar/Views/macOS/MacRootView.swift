@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import AppKit
 
 /// macOS's window content: a HIG-style sidebar (`MacSidebarView`) driving a
 /// detail column (`MacFeedList`), replacing the old top-strip `TabView`.
@@ -150,6 +151,13 @@ struct MacRootView: View {
                 effectiveBackground: effectiveBackground, state: feedState("pinned"),
                 scrollStore: scrollStore, scrollKey: "pinned"
             )
+        case .gallery:
+            MacGalleryView(
+                items: allItems,
+                theme: theme,
+                appFont: appFont,
+                effectiveBackground: effectiveBackground
+            )
         case .source(let host):
             let sourceItems = allItems.filter { $0.host == host }
             MacFeedList(
@@ -174,5 +182,198 @@ struct MacRootView: View {
             )
             .background(effectiveBackground)
         }
+    }
+}
+
+/// macOS counterpart of iOS's Mosaïque tab. It keeps the same content rules
+/// while fitting the Mac sidebar/detail layout: unread links use two 3:2
+/// columns, read links use four square columns.
+private struct MacGalleryView: View {
+    let items: [LinkItem]
+    let theme: AppTheme
+    let appFont: AppFont
+    let effectiveBackground: Color
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
+    @State private var mediaFilterOn = false
+
+    private var unreadItems: [LinkItem] {
+        filteredItems.filter { !$0.isRead }
+    }
+
+    private var readItems: [LinkItem] {
+        filteredItems.filter(\.isRead)
+    }
+
+    private var filteredItems: [LinkItem] {
+        items.filter { item in
+            hasThumbnail(item) && !isDaringFireball(item) && (!mediaFilterOn || item.isMedia)
+        }
+    }
+
+    private var mediaFilterAvailable: Bool {
+        items.contains(where: { $0.isMedia && hasThumbnail($0) && !isDaringFireball($0) })
+    }
+
+    private func isDaringFireball(_ item: LinkItem) -> Bool {
+        let host = item.host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host == "daringfireball.net" || host.hasSuffix(".daringfireball.net")
+    }
+
+    private func hasThumbnail(_ item: LinkItem) -> Bool {
+        guard let fileName = item.thumbnailFileName,
+              let directory = SharedStore.thumbnailsDirectoryURL
+        else { return false }
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent(fileName).path)
+    }
+
+    private func gridColumns(count: Int, spacing: CGFloat) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(minimum: 0), spacing: spacing), count: count)
+    }
+
+    var body: some View {
+        ScrollView {
+            if filteredItems.isEmpty {
+                QuietEmptyStateView(
+                    theme: theme,
+                    appFont: appFont,
+                    icon: "square.grid.3x3.fill",
+                    title: "Mosaïque vide",
+                    text: "Les liens disposant d’une vignette apparaîtront ici."
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.top, 80)
+            } else {
+                VStack(spacing: 12) {
+                    if !unreadItems.isEmpty {
+                        LazyVGrid(columns: gridColumns(count: 2, spacing: 10), spacing: 10) {
+                            ForEach(unreadItems) { item in
+                                galleryCard(item, aspectRatio: 3.0 / 2.0)
+                            }
+                        }
+                    }
+
+                    if !readItems.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Article lus")
+                                .font(appFont.font(size: 18, weight: .bold))
+                                .foregroundStyle(theme.title)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            LazyVGrid(columns: gridColumns(count: 4, spacing: 6), spacing: 6) {
+                                ForEach(readItems) { item in
+                                    galleryCard(item, aspectRatio: 1)
+                                }
+                            }
+                        }
+                        .padding(.top, 20)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 18)
+            }
+        }
+        .background(effectiveBackground.ignoresSafeArea())
+        .scrollContentBackground(.hidden)
+        .navigationTitle("Mosaïque")
+        .toolbar {
+            ToolbarItemGroup {
+                if mediaFilterAvailable {
+                    Button {
+                        mediaFilterOn.toggle()
+                    } label: {
+                        Image(systemName: "waveform")
+                            .foregroundStyle(mediaFilterOn ? theme.accent : .primary)
+                    }
+                    .help(mediaFilterOn ? "Afficher tous les liens" : "Afficher les liens audio et vidéo")
+                }
+
+            }
+        }
+    }
+
+    private func galleryCard(_ item: LinkItem, aspectRatio: CGFloat) -> some View {
+        Button {
+            open(item)
+        } label: {
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                GeometryReader { cell in
+                    thumbnail(for: item)
+                        .frame(width: cell.size.width, height: cell.size.height)
+                        .clipped()
+                }
+                firefoxBadge(for: item)
+            }
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                togglePin(item)
+            } label: {
+                Label(item.isPinned ? "Détacher le lien" : "Épingler le lien",
+                      systemImage: item.isPinned ? "pin.slash" : "pin")
+            }
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.urlString, forType: .string)
+            } label: {
+                Label("Copier l'URL", systemImage: "document.on.document")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func thumbnail(for item: LinkItem) -> some View {
+        if let fileName = item.thumbnailFileName,
+           let image = Self.cachedThumbnail(fileName) {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFill()
+        }
+    }
+
+    @ViewBuilder
+    private func firefoxBadge(for item: LinkItem) -> some View {
+        if item.host.lowercased().contains("theverge.com") {
+            Image("FirefoxIcon")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 24)
+                .padding(5)
+                .background(.thinMaterial, in: Circle())
+                .padding(7)
+        }
+    }
+
+    private static func cachedThumbnail(_ fileName: String) -> NSImage? {
+        let key = fileName as NSString
+        if let cached = SharedStore.thumbnailImageCache.object(forKey: key) {
+            return cached
+        }
+        guard let directory = SharedStore.thumbnailsDirectoryURL,
+              let image = NSImage(contentsOfFile: directory.appendingPathComponent(fileName).path)
+        else { return nil }
+        SharedStore.thumbnailImageCache.setObject(image, forKey: key)
+        return image
+    }
+
+    private func open(_ item: LinkItem) {
+        if !item.isPinned {
+            item.isRead = true
+        }
+        try? modelContext.save()
+        if let url = URL(string: item.urlString) {
+            openURL(url)
+        }
+    }
+
+    private func togglePin(_ item: LinkItem) {
+        item.isPinned.toggle()
+        try? modelContext.save()
     }
 }

@@ -54,6 +54,23 @@ struct MacSidebarView: View {
     private var unreadCount: Int { allItems.lazy.filter { !$0.isRead }.count }
     private var readCount: Int { allItems.lazy.filter { $0.isRead }.count }
     private var pinnedCount: Int { allItems.lazy.filter { $0.isPinned }.count }
+    private var galleryCount: Int {
+        allItems.lazy.filter { item in
+            hasGalleryThumbnail(item) && !isDaringFireball(item)
+        }.count
+    }
+
+    private func isDaringFireball(_ item: LinkItem) -> Bool {
+        let host = item.host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host == "daringfireball.net" || host.hasSuffix(".daringfireball.net")
+    }
+
+    private func hasGalleryThumbnail(_ item: LinkItem) -> Bool {
+        guard let fileName = item.thumbnailFileName,
+              let directory = SharedStore.thumbnailsDirectoryURL
+        else { return false }
+        return FileManager.default.fileExists(atPath: directory.appendingPathComponent(fileName).path)
+    }
 
     /// Alphabetical by default, unlike `FeedGrouping.makeGroups`'s own
     /// count-first sort (which suits a merged feed screen, not a sidebar
@@ -114,6 +131,8 @@ struct MacSidebarView: View {
                     .tag(SidebarSelection.read)
                 sidebarRow(label: "Épinglés", systemImage: "pin.circle.fill", count: pinnedCount)
                     .tag(SidebarSelection.pinned)
+                sidebarRow(label: "Mosaïque", systemImage: "square.grid.3x3.fill", count: galleryCount)
+                    .tag(SidebarSelection.gallery)
             }
         }
         .listStyle(.sidebar)
