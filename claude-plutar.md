@@ -469,8 +469,6 @@ Deux sauvegardes du contenu — liens lus et non lus + classement, **sans les vi
 ## Prochaines étapes possibles
 
 - Déployer le schéma CloudKit en production (type `Backup` compris) avant TestFlight/App Store
-
-- Résoudre le souci de Simulateur avec Xcode 27 bêta (ou tester sur un appareil physique / une version stable d'Xcode)
 - Profiler le défilement de Lus avec de vrais liens (coût de rendu des cellules lues, laissé en suspens)
 - Retirer éventuellement les champs inutilisés de `LinkItem` lors d'une prochaine migration de schéma planifiée
 - Nettoyer `project.yml` : commentaires mentionnant encore `sidebarAdaptable`, réglages redondants (`MACOSX_DEPLOYMENT_TARGET`, `INFOPLIST_KEY_*`, cibles de déploiement globales 17/14)
