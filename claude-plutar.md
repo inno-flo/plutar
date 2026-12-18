@@ -437,7 +437,7 @@ Trois demandes suite à un usage réel :
 
 Résumé des étapes suivantes (le détail est dans l'historique Git) :
 
-- **Port macOS** (`PlutarMac`) : `NavigationSplitView` avec barre latérale (À lire, Lus, une ligne par source, « Classement »), menu contextuel au lieu des swipes, boutons de barre d'outils, Édition > Annuler pour « Marquer lu », vraie scène `Settings` (⌘,), extension de partage macOS. Les commandes « Copier l'URL » utilisent l'icône `document.on.document` dans les menus iOS et macOS.
+- **Port macOS** (`PlutarMac`) : `NavigationSplitView` avec barre latérale (À lire, Lus, une ligne par source, « Classement » toujours en dernier dans la section Sources, quel que soit le tri), menu contextuel au lieu des swipes, boutons de barre d'outils, Édition > Annuler pour « Marquer lu », vraie scène `Settings` (⌘,), extension de partage macOS. Les commandes « Copier l'URL » utilisent l'icône `document.on.document` dans les menus iOS et macOS.
 - **Synchronisation CloudKit** de la base partagée ; push silencieux pour tirer les changements distants au premier plan ; re-téléchargement local des vignettes (les JPEG ne sont jamais synchronisés) ; `rollback()` du contexte sur changement distant pour afficher les liens arrivés déjà enrichis.
 - **Extensions de partage** : enregistrement immédiat + HUD de confirmation de 0,7 s ; conteneur conservé pour la durée du processus et attente de l'export CloudKit (sinon rien ne partait avant la prochaine ouverture de l'app).
 - **Nom réel du site** (`og:site_name`…) affiché à la place du domaine brut ; quelques noms codés en dur pour les sites qui bloquent la lecture (nytimes.com).

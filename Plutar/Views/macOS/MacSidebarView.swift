@@ -75,7 +75,8 @@ struct MacSidebarView: View {
     /// Alphabetical by default, unlike `FeedGrouping.makeGroups`'s own
     /// count-first sort (which suits a merged feed screen, not a sidebar
     /// list of sources) — or descending link count (most-shared first),
-    /// toggled via the "Sources" row's sort button
+    /// toggled via the "Sources" row's sort button. "Classement" is kept
+    /// after the source rows in either order.
     /// (`sourcesSortedAlphabetically`).
     private var sourceGroups: [FeedGroup] {
         let groups = FeedGrouping.makeGroups(allItems, mode: .source)
@@ -95,8 +96,6 @@ struct MacSidebarView: View {
                 sidebarRow(label: "À lire", systemImage: "list.bullet.clipboard.fill", count: unreadCount)
                     .tag(SidebarSelection.date)
                 DisclosureGroup(isExpanded: $sourcesExpanded) {
-                    sidebarRow(label: "Classement", systemImage: "chart.line.uptrend.xyaxis")
-                        .tag(SidebarSelection.ranking)
                     ForEach(sourceGroups) { group in
                         sidebarRow(
                             label: group.label,
@@ -108,6 +107,8 @@ struct MacSidebarView: View {
                         )
                         .tag(SidebarSelection.source(group.id))
                     }
+                    sidebarRow(label: "Classement", systemImage: "chart.line.uptrend.xyaxis")
+                        .tag(SidebarSelection.ranking)
                 } label: {
                     // A click anywhere on this label toggles `sourcesExpanded`
                     // via `DisclosureGroup`'s own built-in behavior — no
